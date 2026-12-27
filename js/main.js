@@ -162,6 +162,7 @@ async function goOnline () {
   try {
     net = await connect(secret, {
       on,
+      hello,
       join (id, send) {
         send.here(hello(), id)
         if (world.flowers.size) send.garden(packGarden(), id)
