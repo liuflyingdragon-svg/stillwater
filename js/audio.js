@@ -75,6 +75,24 @@ export function setOn (v) {
   master.gain.setTargetAtTime(v ? .8 : 0, ctx.currentTime, .6)
 }
 
+export function boom (vol = 1) {
+  if (!ctx || !on || vol < .02) return
+  const t = ctx.currentTime
+  const o = ctx.createOscillator()
+  const a = ctx.createGain()
+  o.frequency.setValueAtTime(150, t)
+  o.frequency.exponentialRampToValueAtTime(34, t + .5)
+  a.gain.setValueAtTime(.8 * vol, t)
+  a.gain.exponentialRampToValueAtTime(.0001, t + 1.1)
+  o.connect(a)
+  a.connect(master)
+  a.connect(wet)
+  o.start(t)
+  o.stop(t + 1.1)
+  // A silly little tumble of bells as the pieces land.
+  ;[5, 3, 4, 1, 2, 0].forEach((n, i) => setTimeout(() => sing(n, vol * .35, 2), 260 + i * 110))
+}
+
 export function sing (i, vol = 1, octave = 1) {
   if (!ctx || !on || vol < .02) return
   const t = ctx.currentTime

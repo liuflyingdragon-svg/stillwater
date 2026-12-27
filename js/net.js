@@ -4,7 +4,7 @@ import { APP_ID } from './config.js'
 import { openRelay } from './relay.js'
 
 const LIB = 'https://cdn.jsdelivr.net/npm/trystero@0.27.0/+esm'
-const CHANNELS = ['here', 'pos', 'sing', 'word', 'wish', 'lily', 'garden']
+const CHANNELS = ['here', 'pos', 'sing', 'word', 'wish', 'lily', 'garden', 'boom']
 const BEACON = 4000
 const GONE = 14000
 

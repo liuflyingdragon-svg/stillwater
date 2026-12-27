@@ -50,6 +50,7 @@ const koi = Array.from({ length: 16 }, (_, i) => {
   return { x: Math.cos(a) * r, y: Math.sin(a) * r, a: rnd() * TAU, p: rnd() * TAU, s: .75 + rnd() * .6, c: ['#e9713d', '#f3e6cf', '#e8a13c'][i % 3] }
 })
 const flies = []
+const bits = []
 const FLOWERS = ['#f7dfe0', '#f6f1df', '#f3b8b4', '#ffe0a3', '#c9e6f2']
 
 // Glow sprites are far cheaper than canvas shadows.
@@ -405,13 +406,23 @@ export function burst (x, y, n) {
   for (let i = 0; i < n && flies.length < 160; i++) flies.push({ x, y, a: Math.random() * TAU, p: Math.random() * TAU, life: 9 + Math.random() * 8 })
 }
 
+export function explode (x, y, color) {
+  const colors = [color, color, '#f3ead3', '#ffcf6e', '#f3b8b4', '#ff8a4c']
+  for (let i = 0; i < 80 && bits.length < 400; i++) {
+    const a = Math.random() * TAU
+    const v = 50 + Math.random() * 330
+    bits.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, r: 3 + Math.random() * 7, a, spin: (Math.random() - .5) * 12, age: 0, life: 1.4 + Math.random() * 1.8, c: colors[i % colors.length] })
+  }
+  bits.push({ x, y, vx: 0, vy: 0, flash: true, age: 0, life: .7 })
+}
+
 export function render (w, now, dt) {
   const t = now / 1000 % 1e5
   const { me } = w
   const ease = 1 - Math.exp(-dt * 2.2)
   cam.x += (me.x - cam.x) * ease
   cam.y += (me.y - cam.y) * ease
-  const boats = w.entered ? [...w.peers.values(), me] : [...w.peers.values()]
+  const boats = [...w.peers.values(), ...(w.entered ? [me] : [])].filter(b => !b.gone)
   const s = sky(now)
 
   g.setTransform(dpr, 0, 0, dpr, 0, 0)
@@ -481,6 +492,25 @@ export function render (w, now, dt) {
     g.restore()
     if (b !== me) text(b.name, b.x, b.y + 48, 14, .85)
     if (b.word && now < b.wordEnd) text(b.word, b.x, b.y - 42, 20, Math.min(1, (b.wordEnd - now) / 900), color)
+  }
+
+  for (let i = bits.length - 1; i >= 0; i--) {
+    const b = bits[i]
+    if ((b.age += dt) > b.life) { bits.splice(i, 1); continue }
+    const fade = 1 - b.age / b.life
+    if (b.flash) { glow(b.x, b.y, 330 - 150 * fade, '#ffc46b', fade); continue }
+    const drag = Math.exp(-dt * 2)
+    b.vx *= drag
+    b.vy *= drag
+    b.x += b.vx * dt
+    b.y += b.vy * dt
+    b.a += b.spin * dt * fade
+    g.globalAlpha = Math.min(1, fade * 1.8)
+    g.fillStyle = b.c
+    g.beginPath()
+    g.ellipse(b.x, b.y, b.r, b.r * .5, b.a, 0, TAU)
+    g.fill()
+    g.globalAlpha = 1
   }
 
   for (let i = flies.length - 1; i >= 0; i--) {

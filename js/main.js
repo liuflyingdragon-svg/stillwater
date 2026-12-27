@@ -1,7 +1,8 @@
 import { LIGHTS, VESSELS, ADJ, NOUN, WORDS, WISHES, NOTES, LOTUSES, FLOWER_MAX, FLOWER_LIFE, NEAR, shoreR } from './config.js'
 import * as audio from './audio.js'
-import { render, toWorld, burst, drawVessel, cam } from './scene.js'
+import { render, toWorld, burst, explode, drawVessel, cam } from './scene.js'
 import { connect } from './net.js'
+import { checkBoom, unlock } from './admin.js'
 
 const $ = id => document.getElementById(id)
 const pick = n => Math.floor(Math.random() * n)
@@ -124,6 +125,59 @@ function hearNote (b, i) {
 function speak (b, i) { b.word = WORDS[i]; b.wordEnd = Date.now() + 5000 }
 function launch (x, y, i) { if (world.lanterns.length < 40) world.lanterns.push({ x, y, text: WISHES[i], t: Date.now() }) }
 
+// Boats that go boom come back, good as new, a few seconds later.
+function pop (id) {
+  const mine = id === net?.id
+  const b = mine ? me : world.peers.get(id)
+  if (!b || b.gone) return
+  b.gone = Date.now() + 3200
+  explode(b.x, b.y, LIGHTS[b.c][1])
+  for (let k = 0; k < 5; k++) ripple(b.x, b.y, 170 + k * 45, LIGHTS[b.c][1], .9, k * .13)
+  audio.boom(Math.max(.25, loud(b)))
+  if (mine) hint('Boom! A new boat is on its way…', 4500)
+}
+function refloat (b) {
+  if (!b.gone || Date.now() < b.gone) return
+  b.gone = 0
+  if (b === me) {
+    const a = Math.random() * 6.283
+    Object.assign(me, { x: Math.cos(a) * 190, y: Math.sin(a) * 190, vx: 0, vy: 0, rest: 0 })
+  } else Object.assign(b, { x: b.tx, y: b.ty, rest: 0 })
+  ripple(b.x, b.y, 120, LIGHTS[b.c][1], .8)
+}
+
+// The keeper's secret: type "boom", or tap the boat count five times.
+let sign = null
+let armed = false
+async function toggleBoom () {
+  if (!sign) {
+    const code = store.get('stillwater:keeper', null) || prompt('Keeper’s code:')
+    if (!code) return
+    try {
+      sign = await unlock(code)
+      store.set('stillwater:keeper', code)
+    } catch {
+      try { localStorage.removeItem('stillwater:keeper') } catch {}
+      return hint('The pond doesn’t recognise that code', 4000)
+    }
+  }
+  armed = !armed
+  pond.style.cursor = armed ? 'crosshair' : ''
+  hint(armed ? 'Boom mode is on. Click a boat' : 'Boom mode is off. Peace returns', 3500)
+}
+async function boomAt (x, y) {
+  let best = null
+  let close = 55
+  for (const [id, b] of world.peers) {
+    const d = Math.hypot(b.x - x, b.y - y)
+    if (d < close && !b.gone) { close = d; best = id }
+  }
+  if (!best || !net) return
+  const m = await sign(best)
+  net.send.boom(m)
+  on.boom(m)
+}
+
 // --- Network ----------------------------------------------------------------
 const on = {
   here (d, id) {
@@ -148,6 +202,7 @@ const on = {
   word (d, id) { const b = world.peers.get(id); if (b && isIdx(d, WORDS.length)) speak(b, d) },
   wish (d, id) { const b = world.peers.get(id); if (b && isIdx(d, WISHES.length)) launch(b.x, b.y, d) },
   lily (d) { addFlower(d, true) },
+  async boom (d) { const id = await checkBoom(d); if (id) pop(id) },
   garden (d) { if (Array.isArray(d)) d.slice(0, FLOWER_MAX).forEach(f => addFlower(f)) }
 }
 function place (d) {
@@ -198,6 +253,13 @@ function showStatus () {
 
 // --- Controls ---------------------------------------------------------------
 const keys = new Set()
+let typed = ''
+let taps = []
+$('status').addEventListener('click', () => {
+  const now = Date.now()
+  taps = [...taps.filter(t => now - t < 2500), now]
+  if (taps.length === 5) { taps = []; toggleBoom() }
+})
 let pointer = null
 const pond = $('pond')
 pond.addEventListener('pointerdown', e => {
@@ -206,6 +268,7 @@ pond.addEventListener('pointerdown', e => {
   pointer = { x: e.clientX, y: e.clientY }
   pond.setPointerCapture(e.pointerId)
   const w = toWorld(e.clientX, e.clientY)
+  if (armed) boomAt(w.x, w.y)
   ripple(w.x, w.y, 36)
 })
 pond.addEventListener('pointermove', e => { if (pointer) pointer = { x: e.clientX, y: e.clientY } })
@@ -220,6 +283,8 @@ addEventListener('keydown', e => {
     return e.preventDefault()
   }
   if (e.repeat) return
+  typed = (typed + e.key.toLowerCase()).slice(-4)
+  if (typed === 'boom') { typed = ''; keys.clear(); toggleBoom(); return }
   const digit = /^(?:Digit|Numpad)([1-6])$/.exec(e.code)
   if (digit) sing(digit[1] - 1)
   else if (e.code === 'KeyF') lily()
@@ -365,6 +430,7 @@ function enter () {
 }
 
 function moveMe (dt) {
+  if (me.gone) return
   let ax = 0
   let ay = 0
   for (const k of keys) { ax += DIRS[k][0]; ay += DIRS[k][1] }
@@ -414,6 +480,7 @@ let prev = performance.now()
 function frame (ts) {
   const dt = Math.min(.05, Math.max(0, (ts - prev) / 1000))
   prev = ts
+  for (const b of [me, ...world.peers.values()]) refloat(b)
   if (world.entered) moveMe(dt)
   else { me.x += dt * 5; me.y -= dt * 2 }
 
