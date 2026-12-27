@@ -1,0 +1,52 @@
+:root{--paper:#f4ecd2;--ink:#08202b;--glass:rgba(6,26,35,.66);--line:rgba(244,236,210,.22);--lamp:#ffc46b;
+  --serif:"Iowan Old Style","Palatino Linotype",Palatino,"Book Antiqua",Georgia,serif}
+*{box-sizing:border-box;margin:0}
+[hidden]{display:none!important}
+html,body{height:100%;overflow:hidden;background:var(--ink);color:var(--paper);font:17px/1.5 var(--serif);
+  -webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+#pond{position:fixed;inset:0;width:100%;height:100%;touch-action:none;cursor:pointer}
+button{font:inherit;color:inherit;background:var(--glass);border:1px solid var(--line);border-radius:999px;padding:.5em 1em;cursor:pointer;transition:background .3s,border-color .3s}
+button:hover{border-color:var(--paper)}
+button:focus-visible{outline:2px solid var(--lamp);outline-offset:3px}
+button:disabled{opacity:.45;cursor:default}
+.link{background:none;border:0;padding:.3em 0;text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:.25em}
+
+.ashore::before{content:"";position:fixed;inset:0;z-index:1;pointer-events:none;background:linear-gradient(90deg,rgba(6,26,35,.9) 0 min(48%,600px),transparent min(85%,1000px))}
+#welcome{z-index:2;position:fixed;inset:0;margin:auto auto auto clamp(0px,8vw,130px);width:min(480px,100%);height:fit-content;max-height:100%;
+  overflow-y:auto;padding:28px;transition:opacity 1.4s,visibility 1.4s}
+h1{font-size:clamp(46px,9vw,76px);font-weight:400;line-height:1;margin-bottom:.25em}
+.lede{font-size:20px;line-height:1.45;margin-bottom:26px;max-width:24em}
+fieldset{border:0;padding:0;margin-bottom:18px}
+legend{padding:0;margin-bottom:8px}
+.choices{display:flex;flex-wrap:wrap;gap:8px}
+.choices button[aria-pressed=true]{border-color:var(--lamp);box-shadow:inset 0 0 0 1px var(--lamp)}
+#lights button{width:44px;height:44px;padding:0;background:radial-gradient(circle,var(--c) 0 32%,transparent 70%)}
+#lights button[aria-pressed=true]{border-color:var(--c);box-shadow:inset 0 0 0 2px var(--c)}
+.name strong{font-weight:400;color:var(--lamp)}
+.name .link{margin-left:.5em}
+.enter{display:flex;flex-wrap:wrap;align-items:center;gap:10px 22px;margin:22px 0}
+#enter{background:var(--lamp);border-color:var(--lamp);color:#2a1a05;font-size:20px;padding:.55em 1.5em}
+#enter:hover{background:#ffd794}
+.fine{font-size:14px;opacity:.85;max-width:34em}
+
+#top,#dock,#hint{transition:opacity 1.6s 1s,visibility 1.6s 1s}
+#top{position:fixed;top:0;left:0;right:0;display:flex;justify-content:space-between;align-items:center;gap:12px;padding:16px 18px;pointer-events:none;font-size:15px}
+#top button{pointer-events:auto}
+#top div{display:flex;gap:8px;flex-shrink:0}
+#status,#hint{text-shadow:0 1px 8px var(--ink)}
+#hint{position:fixed;left:0;right:0;bottom:96px;text-align:center;padding:0 20px;font-size:19px;font-style:italic;pointer-events:none}
+#hint span{transition:opacity 1s}
+#dock{position:fixed;left:0;right:0;bottom:max(18px,env(safe-area-inset-bottom));display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:12px 26px;padding:0 12px;pointer-events:none}
+#dock button{pointer-events:auto}
+#stones,.acts{display:flex;gap:8px}
+#stones button{width:46px;height:46px;padding:0;border-radius:52% 48% 55% 45%/50% 56% 44% 50%}
+#stones button.rung{background:var(--lamp);color:var(--ink);transition:none}
+#menu{position:fixed;left:50%;translate:-50% 0;bottom:92px;display:flex;flex-direction:column;background:rgba(6,26,35,.92);border:1px solid var(--line);border-radius:18px;padding:8px;width:min(330px,calc(100% - 24px));max-height:60vh;overflow:auto;z-index:2}
+#menu button{background:none;border:0;border-radius:11px;text-align:left}
+#menu button:hover,#menu button:focus-visible{background:rgba(244,236,210,.13)}
+.ashore #top,.ashore #dock,.ashore #hint,body:not(.ashore) #welcome{opacity:0;visibility:hidden}
+@media(max-width:640px){
+  #top{padding:12px;font-size:14px;align-items:flex-start}#top div{flex-direction:column;align-items:flex-end}
+  #dock button{font-size:15px}#hint{bottom:142px;font-size:17px}#menu{bottom:134px}
+  .ashore::before{background:rgba(6,26,35,.72)}#welcome{padding:20px;margin-left:0}#vessels button{padding:.5em .6em}.name .link{margin-left:0}.lede{font-size:18px;margin-bottom:18px}}
+@media(prefers-reduced-motion:reduce){*{transition-duration:.01s!important;transition-delay:0s!important}}

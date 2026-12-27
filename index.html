@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Stillwater</title>
+<meta name="description" content="A quiet pond to share with strangers. No chat, no scores, nothing to win.">
+<meta name="theme-color" content="#08202b">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><circle cx='16' cy='16' r='16' fill='%2308202b'/><path d='M4 17h24l-6 7H10z' fill='%23f4ecd2'/><circle cx='16' cy='12' r='4' fill='%23ffc46b'/></svg>">
+<link rel="stylesheet" href="style.css">
+</head>
+<body class="ashore">
+<canvas id="pond" aria-label="A moonlit pond with small lantern boats"></canvas>
+
+<main id="welcome">
+  <h1>Stillwater</h1>
+  <p class="lede">A quiet pond to share with whoever else is here. Nothing to win, and nowhere you need to be.</p>
+
+  <fieldset>
+    <legend>Your vessel</legend>
+    <div id="vessels" class="choices"></div>
+  </fieldset>
+  <fieldset>
+    <legend>Your light</legend>
+    <div id="lights" class="choices"></div>
+  </fieldset>
+  <p class="name">On the water you’ll be <strong id="name"></strong> <button id="reroll" class="link" type="button">pick another</button></p>
+
+  <div class="enter">
+    <button id="enter" type="button">Drift in</button>
+    <button id="private" class="link" type="button">Open a private pond for friends</button>
+  </div>
+  <p class="fine">Browsers here connect directly to each other, so other players’ devices can see your IP address, as in most peer-to-peer games. No account is needed and nobody can type messages.</p>
+</main>
+
+<header id="top">
+  <p id="status" role="status"></p>
+  <div>
+    <button id="invite" type="button">Copy invite link</button>
+    <button id="sound" type="button" aria-pressed="true">Sound on</button>
+  </div>
+</header>
+
+<p id="hint" aria-live="polite"></p>
+
+<div id="menu" role="menu" hidden></div>
+<nav id="dock" aria-label="Things to do">
+  <div id="stones" role="group" aria-label="Sing a note"></div>
+  <div class="acts">
+    <button id="lily" type="button" title="Plant a lily (F)">Plant a lily</button>
+    <button id="wish" type="button" aria-haspopup="menu" title="Send a wish (E)">Send a wish</button>
+    <button id="say" type="button" aria-haspopup="menu" title="Say something kind (Q)">Say</button>
+  </div>
+</nav>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
