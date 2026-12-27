@@ -1,7 +1,7 @@
 // Every sound is synthesised here, so there are no audio files to load.
 import { NOTES } from './config.js'
 
-let ctx, master, wet
+let ctx, master, wet, loud
 export let on = true
 
 export function start () {
@@ -11,6 +11,10 @@ export function start () {
   master.gain.value = 0
   const limiter = ctx.createDynamicsCompressor()
   master.connect(limiter).connect(ctx.destination)
+
+  loud = ctx.createGain()
+  loud.gain.value = 0
+  loud.connect(ctx.destination)
 
   const rate = ctx.sampleRate
   const ir = ctx.createBuffer(2, rate * 4, rate)
@@ -73,23 +77,52 @@ export function setOn (v) {
   if (!ctx) return
   if (v) ctx.resume()
   master.gain.setTargetAtTime(v ? .8 : 0, ctx.currentTime, .6)
+  loud.gain.setTargetAtTime(v ? 1 : 0, ctx.currentTime, .05)
 }
 
+// A blown-out, low-quality, far too loud explosion, as the internet intended.
+// It skips the limiter to hit harder. The .6 below keeps it kind to people in headphones.
 export function boom (vol = 1) {
   if (!ctx || !on || vol < .02) return
   const t = ctx.currentTime
-  const o = ctx.createOscillator()
-  const a = ctx.createGain()
-  o.frequency.setValueAtTime(190, t)
-  o.frequency.exponentialRampToValueAtTime(28, t + .7)
-  a.gain.setValueAtTime(1.1 * vol, t)
-  a.gain.exponentialRampToValueAtTime(.0001, t + 1.5)
-  rumble(t, 1.3, 900, .9 * vol)
-  o.connect(a)
-  a.connect(master)
-  a.connect(wet)
-  o.start(t)
-  o.stop(t + 1.5)
+  const len = 2.6
+  const rate = ctx.sampleRate
+  const buf = ctx.createBuffer(1, rate * len, rate)
+  const d = buf.getChannelData(0)
+  // Holding each sample for a while gives the crunch of a terrible recording.
+  let held = 0
+  for (let i = 0; i < d.length; i++) {
+    const s = i / rate
+    if (i % 7 === 0) held = Math.random() * 2 - 1
+    d[i] = held * Math.min(1, s / .004) * (Math.exp(-s * 1.7) + .9 * Math.exp(-(((s - .28) / .1) ** 2)))
+  }
+  const noise = ctx.createBufferSource()
+  noise.buffer = buf
+  const dull = ctx.createBiquadFilter()
+  dull.frequency.setValueAtTime(7000, t)
+  dull.frequency.exponentialRampToValueAtTime(900, t + .5)
+  dull.frequency.exponentialRampToValueAtTime(140, t + len)
+  const sub = ctx.createOscillator()
+  const subGain = ctx.createGain()
+  sub.frequency.setValueAtTime(150, t)
+  sub.frequency.exponentialRampToValueAtTime(38, t + .45)
+  subGain.gain.setValueAtTime(1.5, t)
+  subGain.gain.exponentialRampToValueAtTime(.001, t + 2)
+
+  const drive = ctx.createGain()
+  drive.gain.value = 5
+  const clip = ctx.createWaveShaper()
+  clip.curve = Float32Array.from({ length: 1025 }, (_, i) => Math.tanh((i / 512 - 1) * 3))
+  const out = ctx.createGain()
+  out.gain.setValueAtTime(.6 * vol, t)
+  out.gain.setValueAtTime(.6 * vol, t + .9)
+  out.gain.linearRampToValueAtTime(0, t + len)
+  noise.connect(dull).connect(drive)
+  sub.connect(subGain).connect(drive)
+  drive.connect(clip).connect(out).connect(loud)
+  noise.start(t)
+  sub.start(t)
+  sub.stop(t + 2)
 }
 
 function rumble (t, len, hz, vol) {
