@@ -28,7 +28,7 @@ const nameOf = ([a, b]) => `${ADJ[a]} ${NOUN[b]}`
 const spawn = Math.random() * 6.283
 const boat = o => ({ x: 0, y: 0, a: 0, vx: 0, vy: 0, rest: 0, phase: Math.random() * 6, v: 0, c: 3, name: '', ...o })
 const me = boat({ x: Math.cos(spawn) * 190, y: Math.sin(spawn) * 190, a: spawn + 2, v: look.v, c: look.c })
-const world = { me, peers: new Map(), flowers: new Map(), ripples: [], lanterns: [], entered: false }
+const world = { me, peers: new Map(), dummies: new Map(), flowers: new Map(), ripples: [], lanterns: [], entered: false }
 let net = null
 
 // --- Welcome screen ---------------------------------------------------------
@@ -128,7 +128,7 @@ function launch (x, y, i) { if (world.lanterns.length < 40) world.lanterns.push(
 // Boats that go boom come back, good as new, a few seconds later.
 function pop (id) {
   const mine = id === net?.id
-  const b = mine ? me : world.peers.get(id)
+  const b = mine ? me : world.peers.get(id) || world.dummies.get(id)
   if (!b || b.gone) return
   b.gone = Date.now() + 3800
   explode(b.x, b.y, LIGHTS[b.c][1])
@@ -169,6 +169,7 @@ async function toggleBoom () {
       return hint('The pond doesn’t recognise that code', 4000)
     }
   }
+  $('dummies').hidden = false
   armed = !armed
   $('explode').setAttribute('aria-pressed', armed)
   $('explode').textContent = armed ? 'Stop exploding' : 'Explode'
@@ -177,13 +178,38 @@ async function toggleBoom () {
 }
 $('explode').hidden = !store.get('stillwater:keeper', null) && !new URLSearchParams(location.search).has('boss')
 $('explode').onclick = toggleBoom
+// Ten practice boats. They exist only on the keeper's own screen.
+$('dummies').onclick = () => {
+  const on = !world.dummies.size
+  if (on) {
+    for (let i = 0; i < 10; i++) {
+      const a = i / 10 * 6.283
+      const r = i % 2 ? 300 : 170
+      const x = me.x + Math.cos(a) * r
+      const y = me.y + Math.sin(a) * r * .8
+      world.dummies.set('test' + i, boat({ x, y, tx: x, ty: y, hx: x, hy: y, a, v: i % 3, c: i % LIGHTS.length, name: `Test boat ${i + 1}` }))
+    }
+    if (!armed) toggleBoom()
+  } else world.dummies.clear()
+  $('dummies').textContent = on ? 'Remove test boats' : 'Add test boats'
+  $('dummies').setAttribute('aria-pressed', on)
+}
+function moveDummies (now) {
+  for (const b of world.dummies.values()) {
+    const t = now / 1000 % 1e5 * .35 + b.phase
+    b.tx = b.hx + Math.cos(t) * 26
+    b.ty = b.hy + Math.sin(t) * 26
+    if (!b.gone) Object.assign(b, { x: b.tx, y: b.ty, a: t + 1.57 })
+  }
+}
 async function boomAt (x, y) {
   let best = null
   let close = 55
-  for (const [id, b] of world.peers) {
+  for (const [id, b] of [...world.peers, ...world.dummies]) {
     const d = Math.hypot(b.x - x, b.y - y)
     if (d < close && !b.gone) { close = d; best = id }
   }
+  if (world.dummies.has(best)) return pop(best)
   if (!best && !me.gone && Math.hypot(me.x - x, me.y - y) < 40) best = net?.id
   if (!best || !net) return
   const m = await sign(best)
@@ -527,7 +553,8 @@ let prev = performance.now()
 function frame (ts) {
   const dt = Math.min(.05, Math.max(0, (ts - prev) / 1000))
   prev = ts
-  for (const b of [me, ...world.peers.values()]) refloat(b)
+  for (const b of [me, ...world.peers.values(), ...world.dummies.values()]) refloat(b)
+  moveDummies(Date.now())
   if (world.entered) moveMe(dt)
   else { me.x += dt * 5; me.y -= dt * 2 }
 

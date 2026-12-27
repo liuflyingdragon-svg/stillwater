@@ -1,7 +1,7 @@
 // Everything that can travel between players is an index into one of these lists.
 // That is the whole moderation system: there is no way to send your own text.
 // Keep version.txt the same as this: it is how open pages notice an update.
-export const VERSION = '6'
+export const VERSION = '7'
 export const SCARE_AT = 1300 // ms after a boom
 export const APP_ID = 'stillwater-pond/v1'
 

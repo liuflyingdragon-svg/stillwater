@@ -511,7 +511,7 @@ export function render (w, now, dt) {
   const ease = 1 - Math.exp(-dt * 2.2)
   cam.x += (me.x - cam.x) * ease
   cam.y += (me.y - cam.y) * ease
-  const boats = [...w.peers.values(), ...(w.entered ? [me] : [])].filter(b => !b.gone)
+  const boats = [...w.peers.values(), ...w.dummies.values(), ...(w.entered ? [me] : [])].filter(b => !b.gone)
   const s = sky(now)
 
   // Shake the whole view, slightly enlarged so its edges stay hidden.
