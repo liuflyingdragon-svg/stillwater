@@ -2,6 +2,8 @@
 
 A quiet pond to share with strangers, played in the browser. You are a small lantern boat. There is nothing to win.
 
+**[Play it here](https://liuflyingdragon-svg.github.io/stillwater/)**
+
 ![Two lantern boats resting beside each other under a green aurora, surrounded by water lilies](screenshot.png)
 
 ## What you can do
