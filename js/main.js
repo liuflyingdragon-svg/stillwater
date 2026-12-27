@@ -1,6 +1,6 @@
-import { VERSION, LIGHTS, VESSELS, ADJ, NOUN, WORDS, WISHES, NOTES, LOTUSES, FLOWER_MAX, FLOWER_LIFE, NEAR, shoreR } from './config.js'
+import { VERSION, SCARE_AT, LIGHTS, VESSELS, ADJ, NOUN, WORDS, WISHES, NOTES, LOTUSES, FLOWER_MAX, FLOWER_LIFE, NEAR, shoreR } from './config.js'
 import * as audio from './audio.js'
-import { render, toWorld, burst, explode, drawVessel, cam } from './scene.js'
+import { render, toWorld, burst, explode, shake, drawVessel, cam } from './scene.js'
 import { connect } from './net.js'
 import { checkBoom, unlock } from './admin.js'
 
@@ -130,11 +130,18 @@ function pop (id) {
   const mine = id === net?.id
   const b = mine ? me : world.peers.get(id)
   if (!b || b.gone) return
-  b.gone = Date.now() + 3200
+  b.gone = Date.now() + 3800
   explode(b.x, b.y, LIGHTS[b.c][1])
-  for (let k = 0; k < 5; k++) ripple(b.x, b.y, 170 + k * 45, LIGHTS[b.c][1], .9, k * .13)
-  audio.boom(Math.max(.25, loud(b)))
-  if (mine) hint('Boom! A new boat is on its way…', 4500)
+  for (let k = 0; k < 7; k++) ripple(b.x, b.y, 220 + k * 70, k % 2 ? '#c58bff' : '#8a3dff', 1, k * .09)
+  const force = mine ? 1 : Math.max(.25, loud(b))
+  audio.boom(force)
+  shake(force)
+  if (!mine) return
+  // Just for the unlucky captain: a dark, quiet moment... and then.
+  world.scare = Date.now()
+  hint('', 0)
+  setTimeout(() => { audio.screech(); shake(1.5) }, SCARE_AT)
+  setTimeout(hint, 2700, 'It was only a duck. A new boat is on its way…', 5000)
 }
 function refloat (b) {
   if (!b.gone || Date.now() < b.gone) return
@@ -209,7 +216,19 @@ const on = {
   wish (d, id) { const b = world.peers.get(id); if (b && isIdx(d, WISHES.length)) launch(b.x, b.y, d) },
   lily (d) { addFlower(d, true) },
   async boom (d) { const id = await checkBoom(d); if (id) pop(id) },
-  garden (d) { if (Array.isArray(d)) d.slice(0, FLOWER_MAX).forEach(f => addFlower(f)) }
+  garden (d) {
+    if (!Array.isArray(d)) return
+    d.slice(0, FLOWER_MAX).forEach(f => addFlower(f))
+    // If theirs already covers everything we have, there is no need to send ours.
+    if (d.length >= world.flowers.size) { clearTimeout(sharing); sharing = null }
+  }
+}
+let sharing = null
+function shareGarden (send) {
+  sharing ??= setTimeout(() => {
+    sharing = null
+    if (world.flowers.size) send.garden(packGarden())
+  }, 400 + Math.random() * 2200)
 }
 function place (d) {
   if (!Array.isArray(d) || d.length !== 3 || !d.every(Number.isFinite)) return null
@@ -226,20 +245,17 @@ async function goOnline () {
       hello,
       join (id, send) {
         send.here(hello(), id)
-        if (world.flowers.size) send.garden(packGarden(), id)
+        shareGarden(send)
       },
       leave (id) { world.peers.delete(id); showStatus() }
     })
     let last = ''
-    let beat = 0
     setInterval(() => {
       const p = myPlace()
       const key = p.join()
-      if (key !== last || ++beat % 25 === 0) net.send.pos(p)
+      if (key !== last) net.send.pos(p)
       last = key
     }, 120)
-    // Repeat the introduction now and then, in case the first one was lost.
-    setInterval(() => { net.send.here(hello()); showStatus() }, 12000)
   } catch (e) {
     console.warn('Stillwater could not go online:', e)
     failed = true
@@ -252,7 +268,7 @@ let outdated = false
 function showStatus () {
   const n = world.peers.size
   const r = net?.routes()
-  const reach = r && (r.direct || r.backup)
+  const reach = r && (r.quick || r.web)
   $('status').textContent = n
     ? `${n + 1} boats on the water`
     : failed || (!reach && Date.now() - entered > 10000)
@@ -260,7 +276,7 @@ function showStatus () {
       : reach ? 'Yours is the only boat here for now. Others can drift in any time.' : 'Finding other boats…'
   $('routes').textContent = outdated
     ? 'A new version is ready. Refresh the page to get it.'
-    : n || !r ? '' : `${secret ? 'Private pond ' + secret.slice(-4) : 'Open pond'} · version ${VERSION} · direct ${r.direct ? 'ready' : 'waiting'} · backup ${r.backup ? 'ready' : 'waiting'}`
+    : n || !r ? '' : `${secret ? 'Private pond ' + secret.slice(-4) : 'Open pond'} · version ${VERSION} · relay A ${r.quick ? 'ready' : 'waiting'} · relay B ${r.web ? 'ready' : 'waiting'}`
 }
 
 // Browsers can hold on to old files, and two versions may not see each other.
@@ -516,7 +532,7 @@ function frame (ts) {
   else { me.x += dt * 5; me.y -= dt * 2 }
 
   for (const [id, b] of world.peers) {
-    const k = 1 - Math.exp(-dt * 6)
+    const k = 1 - Math.exp(-dt * 4)
     const dx = (b.tx - b.x) * k
     const dy = (b.ty - b.y) * k
     b.x += dx

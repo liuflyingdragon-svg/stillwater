@@ -80,17 +80,54 @@ export function boom (vol = 1) {
   const t = ctx.currentTime
   const o = ctx.createOscillator()
   const a = ctx.createGain()
-  o.frequency.setValueAtTime(150, t)
-  o.frequency.exponentialRampToValueAtTime(34, t + .5)
-  a.gain.setValueAtTime(.8 * vol, t)
-  a.gain.exponentialRampToValueAtTime(.0001, t + 1.1)
+  o.frequency.setValueAtTime(190, t)
+  o.frequency.exponentialRampToValueAtTime(28, t + .7)
+  a.gain.setValueAtTime(1.1 * vol, t)
+  a.gain.exponentialRampToValueAtTime(.0001, t + 1.5)
+  rumble(t, 1.3, 900, .9 * vol)
   o.connect(a)
   a.connect(master)
   a.connect(wet)
   o.start(t)
-  o.stop(t + 1.1)
-  // A silly little tumble of bells as the pieces land.
-  ;[5, 3, 4, 1, 2, 0].forEach((n, i) => setTimeout(() => sing(n, vol * .35, 2), 260 + i * 110))
+  o.stop(t + 1.5)
+}
+
+function rumble (t, len, hz, vol) {
+  const buf = ctx.createBuffer(1, ctx.sampleRate * len, ctx.sampleRate)
+  const d = buf.getChannelData(0)
+  for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / d.length) ** 2
+  const n = ctx.createBufferSource()
+  const f = ctx.createBiquadFilter()
+  const a = ctx.createGain()
+  n.buffer = buf
+  f.frequency.value = hz
+  a.gain.value = vol
+  n.connect(f).connect(a)
+  a.connect(master)
+  a.connect(wet)
+  n.start(t)
+}
+
+// The duck. Startling, but it goes through the limiter so it cannot blast anyone's ears.
+export function screech () {
+  if (!ctx || !on) return
+  const t = ctx.currentTime
+  for (const hz of [740, 785, 1110, 370]) {
+    const o = ctx.createOscillator()
+    const a = ctx.createGain()
+    o.type = 'sawtooth'
+    o.frequency.setValueAtTime(hz, t)
+    o.frequency.linearRampToValueAtTime(hz * 1.35, t + .12)
+    o.frequency.exponentialRampToValueAtTime(hz * .28, t + 1)
+    a.gain.setValueAtTime(.17, t)
+    a.gain.exponentialRampToValueAtTime(.0001, t + 1.05)
+    o.connect(a)
+    a.connect(master)
+    a.connect(wet)
+    o.start(t)
+    o.stop(t + 1.05)
+  }
+  rumble(t, .8, 3500, .4)
 }
 
 export function sing (i, vol = 1, octave = 1) {

@@ -1,4 +1,4 @@
-import { LIGHTS, LOTUSES, SKY_MS, breath, shoreR, NEAR } from './config.js'
+import { SCARE_AT, LIGHTS, LOTUSES, SKY_MS, breath, shoreR, NEAR } from './config.js'
 
 const TAU = Math.PI * 2
 const calm = matchMedia('(prefers-reduced-motion:reduce)').matches
@@ -406,14 +406,103 @@ export function burst (x, y, n) {
   for (let i = 0; i < n && flies.length < 160; i++) flies.push({ x, y, a: Math.random() * TAU, p: Math.random() * TAU, life: 9 + Math.random() * 8 })
 }
 
+let jolt = 0
+export function shake (n) { if (!calm) jolt = Math.max(jolt, n) }
+
 export function explode (x, y, color) {
-  const colors = [color, color, '#f3ead3', '#ffcf6e', '#f3b8b4', '#ff8a4c']
-  for (let i = 0; i < 80 && bits.length < 400; i++) {
+  const colors = ['#8a3dff', '#c58bff', '#5b1fd6', '#f0dcff', '#ff5ce1', color]
+  for (let i = 0; i < 170 && bits.length < 600; i++) {
     const a = Math.random() * TAU
-    const v = 50 + Math.random() * 330
-    bits.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, r: 3 + Math.random() * 7, a, spin: (Math.random() - .5) * 12, age: 0, life: 1.4 + Math.random() * 1.8, c: colors[i % colors.length] })
+    const v = 60 + Math.random() ** 1.6 * 950
+    bits.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, r: 3 + Math.random() * 11, a, spin: (Math.random() - .5) * 18, age: 0, life: 1.2 + Math.random() * 2, c: colors[i % colors.length] })
   }
-  bits.push({ x, y, vx: 0, vy: 0, flash: true, age: 0, life: .7 })
+  for (let i = 0; i < 9; i++) {
+    const a = i / 9 * TAU + Math.random()
+    const v = 60 + Math.random() * 190
+    bits.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, flash: 130 + Math.random() * 110, age: 0, life: 1 + Math.random() * .9 })
+  }
+  bits.push({ x, y, vx: 0, vy: 0, flash: 620, age: 0, life: .9 })
+}
+
+// The great duck of the deep. It appears once, and does not flicker.
+function scare (now, since) {
+  const t = (now - since) / 1000
+  const at = SCARE_AT / 1000
+  if (t > at + 1.5) return
+  const out = Math.min(1, Math.max(0, (at + 1.5 - t) / .45))
+  g.setTransform(dpr, 0, 0, dpr, 0, 0)
+  g.globalAlpha = Math.min(1, Math.max(0, (t - .35) / .7)) * .97 * out
+  g.fillStyle = '#07020f'
+  g.fillRect(-60, -60, W + 120, H + 120)
+  g.globalAlpha = 1
+  if (t < at) return
+
+  const p = Math.min(1, (t - at) / .16)
+  const lunge = calm ? 1 : .12 + .88 * p * p + (t - at) * .14
+  const j = calm ? 0 : 9 * out
+  const S = Math.min(W, H * 1.15) * .0052 * lunge
+  glow(W / 2, H / 2, Math.max(W, H) * .8, '#8a3dff', .75 * out)
+  g.globalAlpha = out
+  g.translate(W / 2 + (Math.random() - .5) * j, H / 2 + (Math.random() - .5) * j)
+  g.scale(S, S)
+  // Head, with ragged feathers.
+  g.fillStyle = '#1c0a33'
+  g.beginPath()
+  for (let i = 0; i <= 44; i++) {
+    const a = i / 44 * TAU
+    const r = i % 2 ? 84 : 98 + 9 * Math.sin(i * 3.7)
+    g.lineTo(Math.cos(a) * r, Math.sin(a) * r - 8)
+  }
+  g.fill()
+  for (const s of [-1, 1]) {
+    g.fillStyle = '#f7ecff'
+    g.beginPath()
+    g.ellipse(41 * s, -30, 27, 30, 0, 0, TAU)
+    g.fill()
+    g.fillStyle = '#b04dff'
+    g.beginPath()
+    g.arc(38 * s, -26, 17, 0, TAU)
+    g.fill()
+    g.fillStyle = '#07020f'
+    g.beginPath()
+    g.ellipse(37 * s, -26, 4, 15, 0, 0, TAU)
+    g.fill()
+    // Furious eyebrows.
+    g.beginPath()
+    g.moveTo(8 * s, -22)
+    g.lineTo(74 * s, -52)
+    g.lineTo(74 * s, -66)
+    g.lineTo(8 * s, -66)
+    g.fillStyle = '#1c0a33'
+    g.fill()
+  }
+  // A beak that ducks should not have.
+  g.fillStyle = '#ff9a2e'
+  g.beginPath()
+  g.ellipse(0, 41, 66, 47, 0, 0, TAU)
+  g.fill()
+  g.fillStyle = '#2a0316'
+  g.beginPath()
+  g.ellipse(0, 44, 54, 34, 0, 0, TAU)
+  g.fill()
+  g.fillStyle = '#ff5c8a'
+  g.beginPath()
+  g.ellipse(0, 63, 25, 13, 0, 0, TAU)
+  g.fill()
+  g.fillStyle = '#fffaf0'
+  for (let i = -4; i <= 4; i++) {
+    const x = i * 11
+    const edge = 34 * Math.sqrt(1 - (x / 54) ** 2)
+    g.beginPath()
+    g.moveTo(x - 5.5, 44 - edge)
+    g.lineTo(x + 5.5, 44 - edge)
+    g.lineTo(x, 44 - edge + 17)
+    g.moveTo(x - 5, 44 + edge)
+    g.lineTo(x + 5, 44 + edge)
+    g.lineTo(x, 44 + edge - 12)
+    g.fill()
+  }
+  g.globalAlpha = 1
 }
 
 export function render (w, now, dt) {
@@ -425,6 +514,13 @@ export function render (w, now, dt) {
   const boats = [...w.peers.values(), ...(w.entered ? [me] : [])].filter(b => !b.gone)
   const s = sky(now)
 
+  // Shake the whole view, slightly enlarged so its edges stay hidden.
+  if (jolt > 0) {
+    jolt *= Math.exp(-dt * 2.6)
+    if (jolt < .02) jolt = 0
+    const r = () => (Math.random() - .5) * jolt
+    canvas.style.transform = jolt ? `translate(${r() * 58}px,${r() * 58}px) rotate(${r() * 3.2}deg) scale(${1 + jolt * .09})` : ''
+  }
   g.setTransform(dpr, 0, 0, dpr, 0, 0)
   reflections(s, t)
   g.setTransform(dpr * Z, 0, 0, dpr * Z, dpr * (W / 2 - cam.x * Z), dpr * (H / 2 - cam.y * Z))
@@ -498,12 +594,13 @@ export function render (w, now, dt) {
     const b = bits[i]
     if ((b.age += dt) > b.life) { bits.splice(i, 1); continue }
     const fade = 1 - b.age / b.life
-    if (b.flash) { glow(b.x, b.y, 330 - 150 * fade, '#ffc46b', fade); continue }
+    if (b.flash) { glow(b.x, b.y, b.flash * (1 - .55 * fade), '#a14dff', fade) }
     const drag = Math.exp(-dt * 2)
     b.vx *= drag
     b.vy *= drag
     b.x += b.vx * dt
     b.y += b.vy * dt
+    if (b.flash) continue
     b.a += b.spin * dt * fade
     g.globalAlpha = Math.min(1, fade * 1.8)
     g.fillStyle = b.c
@@ -542,4 +639,5 @@ export function render (w, now, dt) {
     g.fillRect(x - 10 * k, y + 11 * k, 20 * k, 3 * k)
     text(l.text, x, y + 44 * k, 16, fade)
   }
+  if (w.scare) scare(now, w.scare)
 }

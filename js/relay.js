@@ -1,6 +1,5 @@
-// The backup routes. Some networks refuse direct browser-to-browser connections, so
-// players who cannot reach each other pass their messages through public relays:
-// MQTT brokers, and Nostr relays on the ordinary web port for stricter networks.
+// How messages travel: through public MQTT brokers, which are quick, and public Nostr
+// relays, which use the ordinary web port and so work on stricter networks.
 // Messages are tiny, and encrypted before they leave the browser.
 import { APP_ID } from './config.js'
 
@@ -77,19 +76,20 @@ export async function openRelay (secret, receive) {
     } catch {} // Not one of ours.
   }
 
-  const routes = []
-  for (const start of [overMqtt, overNostr]) {
-    start(topic, unpack).then(r => routes.push(r)).catch(e => console.warn('Stillwater: a backup route is unavailable.', e))
+  const routes = {}
+  for (const [name, start] of [['quick', overMqtt], ['web', overNostr]]) {
+    start(topic, unpack).then(r => { routes[name] = r }).catch(e => console.warn('Stillwater: a relay route is unavailable.', e))
   }
   return {
-    online: () => routes.some(r => r.online()),
-    async publish (msg) {
+    routes: () => ({ quick: !!routes.quick?.online(), web: !!routes.web?.online() }),
+    async publish (msg, quickOnly = false) {
       const iv = crypto.getRandomValues(new Uint8Array(12))
       const body = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, utf8.encode(JSON.stringify(msg))))
       const out = new Uint8Array(12 + body.length)
       out.set(iv)
       out.set(body, 12)
-      for (const r of routes) r.publish(out)
+      routes.quick?.publish(out)
+      if (!quickOnly || !routes.quick?.online()) routes.web?.publish(out)
     }
   }
 }

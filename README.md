@@ -34,14 +34,14 @@ To put it online with GitHub Pages, go to **Settings → Pages**, choose **Deplo
 
 ## How it works
 
-It is plain HTML, CSS and JavaScript with no game server. [Trystero](https://github.com/dmotz/trystero), loaded from the jsDelivr CDN, uses public relays to introduce browsers, which then talk directly over WebRTC. If a network blocks that, `js/relay.js` passes the same small messages, encrypted, through public MQTT brokers and Nostr relays instead.
+It is plain HTML, CSS and JavaScript with no game server. Players pass small encrypted messages through free public relays: MQTT brokers for speed, and Nostr relays for networks that only allow ordinary web traffic. Two small libraries are loaded from the jsDelivr CDN.
 
 | File | What it does |
 | --- | --- |
 | `js/config.js` | Words, wishes, notes, colours and timings. Start here to change things. |
 | `js/main.js` | Movement, controls, the garden and rules of the pond |
-| `js/net.js` | Connecting players |
-| `js/relay.js` | The backup route for players who can't connect directly |
+| `js/net.js` | Who is here, and passing messages |
+| `js/relay.js` | Sending messages through public relays |
 | `js/scene.js` | Drawing |
 | `js/audio.js` | All sound, generated live |
 
@@ -49,8 +49,9 @@ When you change something, raise the number in both `version.txt` and `js/config
 
 ## Good to know
 
-- Because browsers connect directly, players' devices can see each other's IP addresses.
-- The backup route relies on free public relays, which come with no guarantee. A network that blocks both routes leaves you alone in the pond.
+- Browsers never connect to each other, so players cannot see each other's IP addresses. The relays can, as any website can.
+- The relays are free public services, which come with no guarantee.
+- There is a rare surprise with sudden sound and shaking. It respects the system's reduced motion setting.
 - If you fork this, change `APP_ID` in `js/config.js` so your pond is separate.
 - The open pond's garden is run on trust. It has limits, but no server guards it.
 
