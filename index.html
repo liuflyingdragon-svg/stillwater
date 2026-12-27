@@ -34,7 +34,10 @@
 </main>
 
 <header id="top">
-  <p id="status" role="status"></p>
+  <div id="where">
+    <p id="status" role="status"></p>
+    <p id="routes"></p>
+  </div>
   <div>
     <button id="invite" type="button">Copy invite link</button>
     <button id="sound" type="button" aria-pressed="true">Sound on</button>
@@ -50,6 +53,7 @@
     <button id="lily" type="button" title="Plant a lily (F)">Plant a lily</button>
     <button id="wish" type="button" aria-haspopup="menu" title="Send a wish (E)">Send a wish</button>
     <button id="say" type="button" aria-haspopup="menu" title="Say something kind (Q)">Say</button>
+    <button id="explode" type="button" aria-pressed="false" hidden>Explode</button>
   </div>
 </nav>
 <script type="module" src="js/main.js"></script>

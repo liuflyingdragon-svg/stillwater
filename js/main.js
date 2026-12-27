@@ -1,4 +1,4 @@
-import { LIGHTS, VESSELS, ADJ, NOUN, WORDS, WISHES, NOTES, LOTUSES, FLOWER_MAX, FLOWER_LIFE, NEAR, shoreR } from './config.js'
+import { VERSION, LIGHTS, VESSELS, ADJ, NOUN, WORDS, WISHES, NOTES, LOTUSES, FLOWER_MAX, FLOWER_LIFE, NEAR, shoreR } from './config.js'
 import * as audio from './audio.js'
 import { render, toWorld, burst, explode, drawVessel, cam } from './scene.js'
 import { connect } from './net.js'
@@ -146,7 +146,7 @@ function refloat (b) {
   ripple(b.x, b.y, 120, LIGHTS[b.c][1], .8)
 }
 
-// The keeper's secret: type "boom", or tap the boat count five times.
+// The keeper's secret: open the game with ?boss, type "boom", or tap the boat count five times.
 let sign = null
 let armed = false
 async function toggleBoom () {
@@ -156,15 +156,20 @@ async function toggleBoom () {
     try {
       sign = await unlock(code)
       store.set('stillwater:keeper', code)
+      $('explode').hidden = false
     } catch {
       try { localStorage.removeItem('stillwater:keeper') } catch {}
       return hint('The pond doesn’t recognise that code', 4000)
     }
   }
   armed = !armed
+  $('explode').setAttribute('aria-pressed', armed)
+  $('explode').textContent = armed ? 'Stop exploding' : 'Explode'
   pond.style.cursor = armed ? 'crosshair' : ''
-  hint(armed ? 'Boom mode is on. Click a boat' : 'Boom mode is off. Peace returns', 3500)
+  hint(armed ? 'Boom mode is on. Click any boat, even yours' : 'Boom mode is off. Peace returns', 3500)
 }
+$('explode').hidden = !store.get('stillwater:keeper', null) && !new URLSearchParams(location.search).has('boss')
+$('explode').onclick = toggleBoom
 async function boomAt (x, y) {
   let best = null
   let close = 55
@@ -172,6 +177,7 @@ async function boomAt (x, y) {
     const d = Math.hypot(b.x - x, b.y - y)
     if (d < close && !b.gone) { close = d; best = id }
   }
+  if (!best && !me.gone && Math.hypot(me.x - x, me.y - y) < 40) best = net?.id
   if (!best || !net) return
   const m = await sign(best)
   net.send.boom(m)
@@ -234,7 +240,6 @@ async function goOnline () {
     }, 120)
     // Repeat the introduction now and then, in case the first one was lost.
     setInterval(() => { net.send.here(hello()); showStatus() }, 12000)
-    setTimeout(showStatus, 5000)
   } catch (e) {
     console.warn('Stillwater could not go online:', e)
     failed = true
@@ -242,14 +247,37 @@ async function goOnline () {
   showStatus()
 }
 let failed = false
+let entered = 0
+let outdated = false
 function showStatus () {
   const n = world.peers.size
+  const r = net?.routes()
+  const reach = r && (r.direct || r.backup)
   $('status').textContent = n
     ? `${n + 1} boats on the water`
-    : failed || (net && !net.online())
+    : failed || (!reach && Date.now() - entered > 10000)
       ? 'You’re drifting alone. The network can’t be reached right now.'
-      : net ? 'Yours is the only boat here for now. Others can drift in any time.' : 'Finding other boats…'
+      : reach ? 'Yours is the only boat here for now. Others can drift in any time.' : 'Finding other boats…'
+  $('routes').textContent = outdated
+    ? 'A new version is ready. Refresh the page to get it.'
+    : n || !r ? '' : `${secret ? 'Private pond ' + secret.slice(-4) : 'Open pond'} · version ${VERSION} · direct ${r.direct ? 'ready' : 'waiting'} · backup ${r.backup ? 'ready' : 'waiting'}`
 }
+
+// Browsers can hold on to old files, and two versions may not see each other.
+const FILES = ['./', 'style.css', ...['main', 'config', 'net', 'relay', 'admin', 'scene', 'audio'].map(f => `js/${f}.js`)]
+async function checkVersion () {
+  try {
+    const r = await fetch('version.txt', { cache: 'no-store' })
+    const latest = (await r.text()).trim()
+    if (!r.ok || !/^\d{1,6}$/.test(latest) || latest === VERSION) return
+    if (world.entered || sessionStorage.getItem('stillwater:tried') === latest) { outdated = world.entered; return showStatus() }
+    sessionStorage.setItem('stillwater:tried', latest)
+    await Promise.all(FILES.map(f => fetch(f, { cache: 'reload' })))
+    if (!world.entered) location.reload()
+  } catch {}
+}
+checkVersion()
+setInterval(checkVersion, 90e3)
 
 // --- Controls ---------------------------------------------------------------
 const keys = new Set()
@@ -380,12 +408,13 @@ $('sound').onclick = () => {
   $('sound').textContent = audio.on ? 'Sound on' : 'Sound off'
   $('sound').setAttribute('aria-pressed', audio.on)
 }
+const inviteLink = location.origin + location.pathname + location.hash
 $('invite').onclick = async () => {
   try {
-    await navigator.clipboard.writeText(location.href)
+    await navigator.clipboard.writeText(inviteLink)
     $('invite').textContent = 'Link copied'
     setTimeout(() => { $('invite').textContent = 'Copy invite link' }, 2000)
-  } catch { prompt('Copy this link to invite someone:', location.href) }
+  } catch { prompt('Copy this link to invite someone:', inviteLink) }
 }
 
 // --- Gentle hints, one at a time --------------------------------------------
@@ -425,7 +454,9 @@ function enter () {
   ripple(me.x, me.y, 160)
   lesson = 0
   nextHint()
+  entered = Date.now()
   showStatus()
+  setInterval(showStatus, 1000)
   goOnline()
 }
 

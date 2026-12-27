@@ -11,6 +11,7 @@ const GONE = 14000
 export async function connect (secret, { on, join, leave, hello }) {
   const direct = new Set()
   const relayed = new Map() // id -> when we last heard from them
+  const missed = new Map()
   const actions = {}
   let id = [...crypto.getRandomValues(new Uint8Array(10))].map(b => b.toString(16).padStart(2, '0')).join('')
   let relay = null
@@ -27,9 +28,9 @@ export async function connect (secret, { on, join, leave, hello }) {
     return b.n >= 1 && b.n--
   }
 
-  // Positions are only worth sending four times a second over the backup route.
+  // Positions are only worth sending twice a second over the backup route.
   let pos = null
-  setInterval(() => { if (pos && relayed.size) relay?.publish({ i: id, c: 'pos', d: pos }); pos = null }, 250)
+  setInterval(() => { if (pos && relayed.size) relay?.publish({ i: id, c: 'pos', d: pos }); pos = null }, 500)
 
   const send = {}
   for (const name of CHANNELS) {
@@ -44,7 +45,16 @@ export async function connect (secret, { on, join, leave, hello }) {
 
   function receive (m) {
     if (!m || typeof m.i !== 'string' || !/^\w{8,40}$/.test(m.i)) return
-    if (m.i === id || direct.has(m.i) || (m.t && m.t !== id)) return
+    if (m.i === id || (m.t && m.t !== id)) return
+    if (direct.has(m.i)) {
+      // If they keep saying they cannot see us directly, the link only works one way.
+      if (m.c !== 'here' || !Array.isArray(m.k)) return
+      const n = m.k.includes(id) ? 0 : (missed.get(m.i) || 0) + 1
+      missed.set(m.i, n)
+      if (n < 2) return
+      direct.delete(m.i)
+      missed.delete(m.i)
+    }
     if (m.c === 'bye') { if (relayed.delete(m.i)) leave(m.i); return }
     if (!CHANNELS.includes(m.c) || !allowed(m.i)) return
     const isNew = !relayed.has(m.i)
@@ -54,6 +64,7 @@ export async function connect (secret, { on, join, leave, hello }) {
     if (isNew) join(m.i, send)
   }
 
+  let tooLate = false
   async function goDirect () {
     const { joinRoom, scale, getRelaySockets } = await import(LIB)
     const room = joinRoom({
@@ -71,17 +82,18 @@ export async function connect (secret, { on, join, leave, hello }) {
     room.onError(e => console.info('Stillwater: no direct route to a player, using the backup.', e.code || e))
     room.onPeerLeave(({ peerId }) => { direct.delete(peerId); budget.delete(peerId); leave(peerId) })
     await room.ready
+    if (tooLate) return room.leave()
     id = (await room.getSelf()).peerId // Both routes must know us by the same name.
     room.onPeerJoin(({ peerId }) => { direct.add(peerId); relayed.delete(peerId); join(peerId, send) }, { replay: true })
     addEventListener('pagehide', () => room.leave())
   }
 
-  let failed = 0
-  await goDirect().catch(e => { failed++; console.warn('Stillwater: direct connections unavailable.', e) })
-  await openRelay(secret, receive).then(r => { relay = r }).catch(e => { failed++; console.warn('Stillwater: backup route unavailable.', e) })
-  if (failed === 2) throw new Error('No route to other players')
+  // Never let a stuck direct route hold up the backup.
+  const slow = new Promise((resolve, reject) => setTimeout(() => { tooLate = true; reject(new Error('Timed out')) }, 7000))
+  await Promise.race([goDirect(), slow]).catch(e => console.warn('Stillwater: direct connections unavailable.', e))
+  relay = await openRelay(secret, receive)
 
-  const beacon = () => relay?.publish({ i: id, c: 'here', d: hello() })
+  const beacon = () => relay?.publish({ i: id, c: 'here', d: hello(), k: [...direct].slice(0, 40) })
   setTimeout(beacon, 1500)
   setInterval(() => {
     beacon()
@@ -89,5 +101,5 @@ export async function connect (secret, { on, join, leave, hello }) {
   }, BEACON)
   addEventListener('pagehide', () => relay?.publish({ i: id, c: 'bye' }))
 
-  return { id, send, relayed, direct, online: () => socketsOpen() || !!relay?.online() }
+  return { id, send, relayed, direct, routes: () => ({ direct: socketsOpen(), backup: relay.online() }) }
 }

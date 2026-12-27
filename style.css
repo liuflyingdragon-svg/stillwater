@@ -32,8 +32,11 @@ legend{padding:0;margin-bottom:8px}
 #top,#dock,#hint{transition:opacity 1.6s 1s,visibility 1.6s 1s}
 #top{position:fixed;top:0;left:0;right:0;display:flex;justify-content:space-between;align-items:center;gap:12px;padding:16px 18px;pointer-events:none;font-size:15px}
 #top button,#status{pointer-events:auto}
-#top div{display:flex;gap:8px;flex-shrink:0}
-#status,#hint{text-shadow:0 1px 8px var(--ink)}
+#top div:last-child{display:flex;gap:8px;flex-shrink:0}
+#routes{font-size:13px;opacity:.8}
+#explode{background:#7a2c18;border-color:#ff8a4c}
+#explode[aria-pressed=true]{background:#ff8a4c;color:#2a0f05}
+#status,#routes,#hint{text-shadow:0 1px 8px var(--ink)}
 #hint{position:fixed;left:0;right:0;bottom:96px;text-align:center;padding:0 20px;font-size:19px;font-style:italic;pointer-events:none}
 #hint span{transition:opacity 1s}
 #dock{position:fixed;left:0;right:0;bottom:max(18px,env(safe-area-inset-bottom));display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:12px 26px;padding:0 12px;pointer-events:none}
@@ -46,7 +49,7 @@ legend{padding:0;margin-bottom:8px}
 #menu button:hover,#menu button:focus-visible{background:rgba(244,236,210,.13)}
 .ashore #top,.ashore #dock,.ashore #hint,body:not(.ashore) #welcome{opacity:0;visibility:hidden}
 @media(max-width:640px){
-  #top{padding:12px;font-size:14px;align-items:flex-start}#top div{flex-direction:column;align-items:flex-end}
+  #top{padding:12px;font-size:14px;align-items:flex-start}#top div:last-child{flex-direction:column;align-items:flex-end}.acts{flex-wrap:wrap;justify-content:center}
   #dock button{font-size:15px}#hint{bottom:142px;font-size:17px}#menu{bottom:134px}
   .ashore::before{background:rgba(6,26,35,.72)}#welcome{padding:20px;margin-left:0}#vessels button{padding:.5em .6em}.name .link{margin-left:0}.lede{font-size:18px;margin-bottom:18px}}
 @media(prefers-reduced-motion:reduce){*{transition-duration:.01s!important;transition-delay:0s!important}}
