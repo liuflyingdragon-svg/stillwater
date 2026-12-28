@@ -34,7 +34,7 @@ legend{padding:0;margin-bottom:8px}
 #top button,#status{pointer-events:auto}
 #top div:last-child{display:flex;gap:8px;flex-shrink:0}
 #routes{font-size:13px;opacity:.8}
-#explode{background:#7a2c18;border-color:#ff8a4c}
+#explode,#strike{background:#7a2c18;border-color:#ff8a4c}
 #explode[aria-pressed=true]{background:#ff8a4c;color:#2a0f05}
 #status,#routes,#hint{text-shadow:0 1px 8px var(--ink)}
 #hint{position:fixed;left:0;right:0;bottom:96px;text-align:center;padding:0 20px;font-size:19px;font-style:italic;pointer-events:none}
@@ -42,6 +42,7 @@ legend{padding:0;margin-bottom:8px}
 #dock{position:fixed;left:0;right:0;bottom:max(18px,env(safe-area-inset-bottom));display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:12px 26px;padding:0 12px;pointer-events:none}
 #dock button{pointer-events:auto}
 #stones,.acts{display:flex;gap:8px}
+.acts{flex-wrap:wrap;justify-content:center}
 #stones button{width:46px;height:46px;padding:0;border-radius:52% 48% 55% 45%/50% 56% 44% 50%}
 #stones button.rung{background:var(--lamp);color:var(--ink);transition:none}
 #menu{position:fixed;left:50%;translate:-50% 0;bottom:92px;display:flex;flex-direction:column;background:rgba(6,26,35,.92);border:1px solid var(--line);border-radius:18px;padding:8px;width:min(330px,calc(100% - 24px));max-height:60vh;overflow:auto;z-index:2}
@@ -52,4 +53,7 @@ legend{padding:0;margin-bottom:8px}
   #top{padding:12px;font-size:14px;align-items:flex-start}#top div:last-child{flex-direction:column;align-items:flex-end}.acts{flex-wrap:wrap;justify-content:center}
   #dock button{font-size:15px}#hint{bottom:142px;font-size:17px}#menu{bottom:134px}
   .ashore::before{background:rgba(6,26,35,.72)}#welcome{padding:20px;margin-left:0}#vessels button{padding:.5em .6em}.name .link{margin-left:0}.lede{font-size:18px;margin-bottom:18px}}
+/* The keeper's extra buttons make the dock taller. */
+body:has(#strike:not([hidden])) #hint{bottom:158px}body:has(#strike:not([hidden])) #menu{bottom:150px}
+@media(max-width:640px){body:has(#strike:not([hidden])) #hint{bottom:246px}body:has(#strike:not([hidden])) #menu{bottom:238px}}
 @media(prefers-reduced-motion:reduce){*{transition-duration:.01s!important;transition-delay:0s!important}}

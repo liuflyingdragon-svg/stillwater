@@ -1,4 +1,4 @@
-import { SCARE_AT, LIGHTS, LOTUSES, SKY_MS, breath, shoreR, NEAR } from './config.js'
+import { SCARE_AT, STRIKE, LIGHTS, LOTUSES, SKY_MS, breath, shoreR, NEAR } from './config.js'
 
 const TAU = Math.PI * 2
 const calm = matchMedia('(prefers-reduced-motion:reduce)').matches
@@ -409,19 +409,69 @@ export function burst (x, y, n) {
 let jolt = 0
 export function shake (n) { if (!calm) jolt = Math.max(jolt, n) }
 
-export function explode (x, y, color) {
+// `small` is for boats hit in an air strike: no big flash, so many hits cannot strobe.
+export function explode (x, y, color, small) {
   const colors = ['#8a3dff', '#c58bff', '#5b1fd6', '#f0dcff', '#ff5ce1', color]
-  for (let i = 0; i < 170 && bits.length < 600; i++) {
+  for (let i = 0; i < (small ? 60 : 170) && bits.length < 600; i++) {
     const a = Math.random() * TAU
     const v = 60 + Math.random() ** 1.6 * 950
     bits.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, r: 3 + Math.random() * 11, a, spin: (Math.random() - .5) * 18, age: 0, life: 1.2 + Math.random() * 2, c: colors[i % colors.length] })
   }
-  for (let i = 0; i < 9; i++) {
+  for (let i = 0; i < (small ? 0 : 9); i++) {
     const a = i / 9 * TAU + Math.random()
     const v = 60 + Math.random() * 190
     bits.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, flash: 130 + Math.random() * 110, age: 0, life: 1 + Math.random() * .9 })
   }
-  bits.push({ x, y, vx: 0, vy: 0, flash: 620, age: 0, life: .9 })
+  bits.push({ x, y, vx: 0, vy: 0, flash: small ? 150 : 620, age: 0, life: small ? 1.6 : .9 })
+}
+
+// Three jets crossing over the viewer, with a ring on every boat they are about to hit.
+function drawStrike (s, boats, now) {
+  const t = now - s.t
+  if (t > STRIKE.over + 2200) return
+  for (const b of boats) {
+    if (!b.hit || t < 250) continue
+    const p = Math.min(1, (t - 250) / 1200)
+    g.globalAlpha = p * .9
+    g.strokeStyle = '#ff5a4c'
+    g.lineWidth = 2.5
+    const r = 96 - 52 * p
+    g.beginPath()
+    g.arc(b.x, b.y, r, 0, TAU)
+    for (const [x, y] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      g.moveTo(b.x + x * (r - 12), b.y + y * (r - 12))
+      g.lineTo(b.x + x * (r + 12), b.y + y * (r + 12))
+    }
+    g.stroke()
+  }
+  const x = s.x + (t - STRIKE.over) / 1000 * STRIKE.speed
+  for (const [dx, dy] of [[0, -60], [-150, -210], [-150, 90]]) {
+    g.save()
+    g.translate(x + dx, s.y + dy)
+    g.globalAlpha = .5
+    const trail = g.createLinearGradient(-620, 0, -50, 0)
+    trail.addColorStop(0, 'rgba(240,220,255,0)')
+    trail.addColorStop(1, 'rgba(240,220,255,.8)')
+    g.fillStyle = trail
+    g.fillRect(-620, -15, 570, 5)
+    g.fillRect(-620, 10, 570, 5)
+    g.globalAlpha = 1
+    g.scale(1.5, 1.5)
+    g.fillStyle = '#c9c4dc'
+    g.strokeStyle = '#2a1746'
+    g.lineWidth = 1.5
+    g.beginPath()
+    for (const [px, py] of [[52, 0], [30, 5], [14, 7], [-16, 38], [-26, 38], [-16, 8], [-30, 9], [-42, 20], [-48, 20], [-42, 0], [-48, -20], [-42, -20], [-30, -9], [-16, -8], [-26, -38], [-16, -38], [14, -7], [30, -5]]) g.lineTo(px, py)
+    g.closePath()
+    g.fill()
+    g.stroke()
+    g.fillStyle = '#5b1fd6'
+    g.beginPath()
+    g.ellipse(27, 0, 9, 3, 0, 0, TAU)
+    g.fill()
+    g.restore()
+  }
+  g.globalAlpha = 1
 }
 
 // The great duck of the deep. It appears once, and does not flicker.
@@ -639,5 +689,6 @@ export function render (w, now, dt) {
     g.fillRect(x - 10 * k, y + 11 * k, 20 * k, 3 * k)
     text(l.text, x, y + 44 * k, 16, fade)
   }
+  if (w.strike) drawStrike(w.strike, boats, now)
   if (w.scare) scare(now, w.scare)
 }

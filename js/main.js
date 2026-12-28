@@ -1,4 +1,4 @@
-import { VERSION, SCARE_AT, LIGHTS, VESSELS, ADJ, NOUN, WORDS, WISHES, NOTES, LOTUSES, FLOWER_MAX, FLOWER_LIFE, NEAR, shoreR } from './config.js'
+import { VERSION, SCARE_AT, STRIKE, LIGHTS, VESSELS, ADJ, NOUN, WORDS, WISHES, NOTES, LOTUSES, FLOWER_MAX, FLOWER_LIFE, NEAR, shoreR } from './config.js'
 import * as audio from './audio.js'
 import { render, toWorld, burst, explode, shake, drawVessel, cam } from './scene.js'
 import { connect } from './net.js'
@@ -126,12 +126,13 @@ function speak (b, i) { b.word = WORDS[i]; b.wordEnd = Date.now() + 5000 }
 function launch (x, y, i) { if (world.lanterns.length < 40) world.lanterns.push({ x, y, text: WISHES[i], t: Date.now() }) }
 
 // Boats that go boom come back, good as new, a few seconds later.
-function pop (id) {
+function pop (id, small) {
   const mine = id === net?.id
   const b = mine ? me : world.peers.get(id) || world.dummies.get(id)
   if (!b || b.gone) return
   b.gone = Date.now() + 3800
-  explode(b.x, b.y, LIGHTS[b.c][1])
+  b.hit = false
+  explode(b.x, b.y, LIGHTS[b.c][1], small)
   for (let k = 0; k < 7; k++) ripple(b.x, b.y, 220 + k * 70, k % 2 ? '#c58bff' : '#8a3dff', 1, k * .09)
   const force = mine ? 1 : Math.max(.25, loud(b))
   audio.boom(force)
@@ -142,6 +143,21 @@ function pop (id) {
   hint('', 0)
   setTimeout(() => { audio.screech(); shake(1.5) }, SCARE_AT)
   setTimeout(hint, 2700, 'It was only a duck. A new boat is on its way…', 5000)
+}
+// Air support: jets cross the pond and every boat but the keeper's goes up.
+function strike (keeper) {
+  if (world.strike && Date.now() - world.strike.t < 6000) return
+  world.strike = { t: Date.now(), x: me.x, y: me.y }
+  audio.jets(STRIKE.over / 1000)
+  const mine = keeper === net?.id || !net
+  hint(mine ? 'Air support is on its way' : 'Do you hear that?', 3000)
+  const targets = [...world.peers.keys(), ...world.dummies.keys(), ...(mine ? [] : [net.id])].filter(id => id !== keeper)
+  for (const id of targets) {
+    const b = id === net?.id ? me : world.peers.get(id) || world.dummies.get(id)
+    b.hit = true
+    const lag = Math.max(-700, Math.min(700, (b.x - me.x) / STRIKE.speed * 1000))
+    setTimeout(() => { b.hit = false; pop(id, true) }, STRIKE.over + lag)
+  }
 }
 function refloat (b) {
   if (!b.gone || Date.now() < b.gone) return
@@ -154,29 +170,43 @@ function refloat (b) {
 }
 
 // The keeper's secret: open the game with ?boss, type "boom", or tap the boat count five times.
+// Typing "airstrike" calls in the jets.
 let sign = null
 let armed = false
-async function toggleBoom () {
-  if (!sign) {
-    const code = store.get('stillwater:keeper', null) || prompt('Keeper’s code:')
-    if (!code) return
-    try {
-      sign = await unlock(code)
-      store.set('stillwater:keeper', code)
-      $('explode').hidden = false
-    } catch {
-      try { localStorage.removeItem('stillwater:keeper') } catch {}
-      return hint('The pond doesn’t recognise that code', 4000)
-    }
+async function isKeeper () {
+  if (sign) return true
+  const code = store.get('stillwater:keeper', null) || prompt('Keeper’s code:')
+  if (!code) return false
+  try {
+    sign = await unlock(code)
+    store.set('stillwater:keeper', code)
+    for (const k of ['explode', 'strike', 'dummies']) $(k).hidden = false
+    return true
+  } catch {
+    try { localStorage.removeItem('stillwater:keeper') } catch {}
+    hint('The pond doesn’t recognise that code', 4000)
+    return false
   }
-  $('dummies').hidden = false
+}
+// The signature names this pond and the one boat to spare, so it is no use anywhere else.
+const everyone = `all|${secret || 'open'}|`
+async function callStrike () {
+  if (!await isKeeper() || $('strike').disabled) return
+  cooldown($('strike'), 7000)
+  const m = await sign(everyone + (net?.id || ''))
+  net?.send.boom(m)
+  on.boom(m)
+}
+$('strike').onclick = callStrike
+async function toggleBoom () {
+  if (!await isKeeper()) return
   armed = !armed
   $('explode').setAttribute('aria-pressed', armed)
   $('explode').textContent = armed ? 'Stop exploding' : 'Explode'
   pond.style.cursor = armed ? 'crosshair' : ''
   hint(armed ? 'Boom mode is on. Click any boat, even yours' : 'Boom mode is off. Peace returns', 3500)
 }
-$('explode').hidden = !store.get('stillwater:keeper', null) && !new URLSearchParams(location.search).has('boss')
+$('strike').hidden = $('explode').hidden = !store.get('stillwater:keeper', null) && !new URLSearchParams(location.search).has('boss')
 $('explode').onclick = toggleBoom
 // Ten practice boats. They exist only on the keeper's own screen.
 $('dummies').onclick = () => {
@@ -241,7 +271,11 @@ const on = {
   word (d, id) { const b = world.peers.get(id); if (b && isIdx(d, WORDS.length)) speak(b, d) },
   wish (d, id) { const b = world.peers.get(id); if (b && isIdx(d, WISHES.length)) launch(b.x, b.y, d) },
   lily (d) { addFlower(d, true) },
-  async boom (d) { const id = await checkBoom(d); if (id) pop(id) },
+  async boom (d) {
+    const id = await checkBoom(d)
+    if (id?.startsWith(everyone)) strike(id.slice(everyone.length))
+    else if (id) pop(id)
+  },
   garden (d) {
     if (!Array.isArray(d)) return
     d.slice(0, FLOWER_MAX).forEach(f => addFlower(f))
@@ -347,14 +381,15 @@ const DIRS = { KeyW: [0, -1], ArrowUp: [0, -1], KeyS: [0, 1], ArrowDown: [0, 1],
 addEventListener('keydown', e => {
   if (!world.entered || e.ctrlKey || e.metaKey || e.altKey) return
   if (e.code === 'Escape') return closeMenu()
+  if (!e.repeat) typed = (typed + e.key.toLowerCase()).slice(-9)
+  if (typed === 'airstrike') { typed = ''; keys.clear(); callStrike(); return }
   if (DIRS[e.code]) {
     if (!$('menu').hidden) return
     keys.add(e.code)
     return e.preventDefault()
   }
   if (e.repeat) return
-  typed = (typed + e.key.toLowerCase()).slice(-4)
-  if (typed === 'boom') { typed = ''; keys.clear(); toggleBoom(); return }
+  if (typed.endsWith('boom')) { typed = ''; keys.clear(); toggleBoom(); return }
   const digit = /^(?:Digit|Numpad)([1-6])$/.exec(e.code)
   if (digit) sing(digit[1] - 1)
   else if (e.code === 'KeyF') lily()

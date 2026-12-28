@@ -14,7 +14,10 @@ export function start () {
 
   loud = ctx.createGain()
   loud.gain.value = 0
-  loud.connect(ctx.destination)
+  // However many explosions overlap, the total can never go past this ceiling.
+  const ceiling = ctx.createWaveShaper()
+  ceiling.curve = new Float32Array([-.92, 0, .92])
+  loud.connect(ceiling).connect(ctx.destination)
 
   const rate = ctx.sampleRate
   const ir = ctx.createBuffer(2, rate * 4, rate)
@@ -82,9 +85,15 @@ export function setOn (v) {
 
 // A blown-out, low-quality, far too loud explosion, as the internet intended.
 // It skips the limiter to hit harder. The .6 below keeps it kind to people in headphones.
+let recent = []
 export function boom (vol = 1) {
-  if (!ctx || !on || vol < .02) return
+  if (!ctx || !on) return
   const t = ctx.currentTime
+  // Explosions that overlap are each much quieter than the last, so they don't pile up.
+  recent = recent.filter(x => t - x < 2.6)
+  vol /= (1 + recent.length) ** 2
+  if (vol < .02) return
+  recent.push(t)
   const len = 2.6
   const rate = ctx.sampleRate
   const buf = ctx.createBuffer(1, rate * len, rate)
@@ -138,6 +147,31 @@ function rumble (t, len, hz, vol) {
   n.connect(f).connect(a)
   a.connect(master)
   a.connect(wet)
+  n.start(t)
+}
+
+// Jets passing overhead: a rising roar that peaks after `peak` seconds, then falls away.
+export function jets (peak) {
+  if (!ctx || !on) return
+  const t = ctx.currentTime
+  const len = peak + 1.6
+  const buf = ctx.createBuffer(1, ctx.sampleRate * len, ctx.sampleRate)
+  const d = buf.getChannelData(0)
+  for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1
+  const n = ctx.createBufferSource()
+  const f = ctx.createBiquadFilter()
+  const a = ctx.createGain()
+  n.buffer = buf
+  f.type = 'bandpass'
+  f.Q.value = .8
+  f.frequency.setValueAtTime(500, t)
+  f.frequency.exponentialRampToValueAtTime(1900, t + peak)
+  f.frequency.exponentialRampToValueAtTime(220, t + len)
+  a.gain.setValueAtTime(.001, t)
+  a.gain.exponentialRampToValueAtTime(.7, t + peak)
+  a.gain.exponentialRampToValueAtTime(.001, t + len)
+  n.connect(f).connect(a)
+  a.connect(master)
   n.start(t)
 }
 
